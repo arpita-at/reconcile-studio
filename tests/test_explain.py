@@ -6,9 +6,11 @@ from types import SimpleNamespace
 from app.explain import (
     _extract_json_array,
     _is_refusal,
+    answer_followup,
     configured_model,
     explain_discrepancies,
     rule_based_explanation,
+    rule_based_followup,
 )
 from app.matcher import Discrepancy, Differences, reconcile
 from tests.conftest import txn
@@ -193,3 +195,46 @@ def test_gemini_model_default(monkeypatch) -> None:
 def test_explicit_model_with_local_name(monkeypatch) -> None:
     monkeypatch.setenv("LITELLM_MODEL", "ollama/llama3")
     assert configured_model() == "ollama/llama3"
+
+
+def test_rule_based_followup_finds_transaction() -> None:
+    text = rule_based_followup(
+        "Why is TXN-1005 short paid?",
+        [
+            {
+                "label": "short_paid",
+                "explanation": "Short by 10.00.",
+                "settlement": {"transaction_id": "TXN-1005"},
+            }
+        ],
+        {"matched": 5, "discrepancies": 8, "match_rate": "38.5"},
+    )
+    assert "10.00" in text
+
+
+def test_answer_followup_without_key_stays_local() -> None:
+    answer, used, model = answer_followup(
+        "What is the match rate?",
+        [],
+        {"matched": 5, "discrepancies": 8, "match_rate": "38.5"},
+    )
+    assert used is False
+    assert model is None
+    assert "38.5" in answer
+
+
+def test_answer_followup_llm_failure_falls_back(monkeypatch) -> None:
+    monkeypatch.setenv("XAI_API_KEY", "dummy-test-key-not-real")
+
+    def boom(messages, model, timeout=8):
+        raise RuntimeError("network blocked")
+
+    monkeypatch.setattr("app.explain.call_llm", boom)
+    answer, used, model = answer_followup(
+        "Summarize this run",
+        [],
+        {"matched": 5, "discrepancies": 8, "match_rate": "38.5"},
+    )
+    assert used is False
+    assert model == "xai/grok-4.6"
+    assert "5" in answer

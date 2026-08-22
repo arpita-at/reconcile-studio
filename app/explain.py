@@ -315,3 +315,116 @@ def explain_discrepancies(
             item.explanation_source = "llm"
             used = True
     return items, used, model
+
+
+def _compact_discrepancy(item: dict) -> dict:
+    settlement = item.get("settlement") if isinstance(item.get("settlement"), dict) else {}
+    ledger = item.get("ledger") if isinstance(item.get("ledger"), dict) else {}
+    diffs = item.get("differences") if isinstance(item.get("differences"), dict) else {}
+    return {
+        "label": item.get("label"),
+        "explanation": item.get("explanation"),
+        "settlement_id": settlement.get("transaction_id") or settlement.get("row_number"),
+        "ledger_id": ledger.get("transaction_id") or ledger.get("row_number"),
+        "settlement_gross": diffs.get("settlement_gross") or settlement.get("gross"),
+        "ledger_gross": diffs.get("ledger_gross") or ledger.get("gross"),
+        "net_diff": diffs.get("net_diff"),
+        "fee_diff": diffs.get("fee_diff"),
+    }
+
+
+def rule_based_followup(question: str, discrepancies: list[dict], summary: Optional[dict]) -> str:
+    """Answer from the report already on screen. No model required."""
+    summary = summary or {}
+    q = question.lower()
+    hits: list[dict] = []
+    for item in discrepancies:
+        if not isinstance(item, dict):
+            continue
+        compact = _compact_discrepancy(item)
+        haystack = " ".join(
+            str(part).lower()
+            for part in (
+                compact.get("label"),
+                str(compact.get("label") or "").replace("_", " "),
+                compact.get("settlement_id"),
+                compact.get("ledger_id"),
+                compact.get("explanation"),
+            )
+            if part is not None
+        )
+        if compact.get("settlement_id") and str(compact["settlement_id"]).lower() in q:
+            hits.append(compact)
+        elif compact.get("ledger_id") and str(compact["ledger_id"]).lower() in q:
+            hits.append(compact)
+        elif haystack and any(token in haystack for token in q.split() if len(token) > 3):
+            label = str(compact.get("label") or "").replace("_", " ")
+            if label and label in q:
+                hits.append(compact)
+
+    if hits:
+        lines = []
+        for item in hits[:5]:
+            label = str(item.get("label") or "issue").replace("_", " ")
+            text = str(item.get("explanation") or "").strip() or "No explanation on this row."
+            lines.append(f"{label.capitalize()}: {text}")
+        return " ".join(lines)
+
+    matched = summary.get("matched")
+    discs = summary.get("discrepancies")
+    rate = summary.get("match_rate")
+    net = summary.get("net_difference")
+    bits = []
+    if matched is not None and discs is not None:
+        bits.append(f"This run has {matched} clean matches and {discs} issues held for review.")
+    if rate is not None:
+        bits.append(f"Match rate is {rate}%.")
+    if net is not None:
+        bits.append(f"Net difference is {net}.")
+    if not bits:
+        return "No report context was sent with that question. Run a reconciliation first."
+    bits.append("Ask about a transaction id or a label such as short paid to get the row-level text.")
+    return " ".join(bits)
+
+
+def answer_followup(
+    question: str,
+    discrepancies: list[dict],
+    summary: Optional[dict] = None,
+) -> tuple[str, bool, Optional[str]]:
+    """Answer a follow-up about an existing report. Rules first, model optional."""
+    local = rule_based_followup(question, discrepancies, summary)
+    model = configured_model()
+    if not model:
+        return local, False, None
+
+    compact = [_compact_discrepancy(item) for item in discrepancies[:LLM_MAX_ITEMS] if isinstance(item, dict)]
+    user_content = (
+        "Answer a follow-up question about a settlement reconciliation that is already computed.\n"
+        "Use only the JSON context. If the answer is not in the context, say so.\n"
+        "Do not invent FX rates, causes, or fees. Do not give legal or accounting advice.\n"
+        "Write 2-6 short factual sentences.\n\n"
+        f"Question: {question}\n"
+        f"Summary: {json.dumps(summary or {})}\n"
+        f"Discrepancies: {json.dumps(compact)}"
+    )
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "You answer questions about a payment reconciliation report. "
+                "Use only the supplied JSON. Be concise."
+            ),
+        },
+        {"role": "user", "content": user_content},
+    ]
+    try:
+        response = call_llm(messages, model=model)
+    except Exception:
+        return local, False, model
+    if _is_refusal(response):
+        return local, False, model
+    text = _message_text(response).strip()
+    if not text:
+        return local, False, model
+    return text, True, model

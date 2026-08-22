@@ -6,136 +6,217 @@
     <title>Reconcile Studio</title>
     <meta
       name="description"
-      content="Upload a gateway settlement file and a ledger. Match transactions and read a labeled explanation for every discrepancy."
+      content="Watch an agent match a gateway settlement file to a ledger and hold every discrepancy for review."
     />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230C6B4C'/%3E%3Cpath d='M8 16.5l4 4 12-12' fill='none' stroke='%23F3EFE7' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232B6CF6'/%3E%3Cpath d='M9 16.5h14M9 21h9' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='20.5' cy='11' r='3.2' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/static/styles.css" />
   </head>
   <body>
+    <header class="topbar">
+      <a class="brand" href="/">
+        <span class="mark" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
+            <rect width="32" height="32" rx="8" fill="#2B6CF6" />
+            <path d="M9 16.5h14M9 21h9" stroke="#fff" stroke-width="2.4" stroke-linecap="round" />
+            <circle cx="20.5" cy="11" r="3.2" stroke="#fff" stroke-width="2" />
+          </svg>
+        </span>
+        <span>
+          <span class="brand-name">Reconcile Studio</span>
+          <span class="brand-sub">Settlement matching</span>
+        </span>
+      </a>
+      <div class="top-meta">
+        <span id="llm-pill" class="pill">Rule-based explanations</span>
+      </div>
+    </header>
+
     <div class="page">
-      <header class="top">
-        <a class="brand" href="/">
-          <span class="mark" aria-hidden="true">
-            <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
-              <rect width="32" height="32" rx="8" fill="#0C6B4C" />
-              <path d="M8 16.5l4 4 12-12" stroke="#F3EFE7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </span>
-          <span>
-            <span class="brand-name">Reconcile Studio</span>
-            <span class="brand-sub">Settlement matching</span>
-          </span>
-        </a>
-        <div class="top-meta">
-          <span id="llm-pill" class="pill">Rule-based explanations</span>
-          <a class="text-link" href="/health">Health</a>
+      <section class="intro" id="intro">
+        <h1>Watch the agent reconcile two files</h1>
+        <p class="lede">
+          Upload a gateway settlement CSV and an internal ledger. The agent reads both
+          sides, pairs transactions, and holds every gap for review. Matching never
+          calls a model.
+        </p>
+      </section>
+
+      <form id="recon-form" class="workspace" novalidate>
+        <div class="drop-grid">
+          <label class="drop" data-input="settlement">
+            <input id="settlement-input" type="file" name="settlement" accept=".csv,text/csv" />
+            <span class="drop-kicker">Settlement / payout report</span>
+            <span class="drop-title" id="settlement-label">Drop a CSV, or click to browse</span>
+            <span class="drop-hint">Gross, fee, and net columns work. Id and date help.</span>
+          </label>
+          <label class="drop" data-input="ledger">
+            <input id="ledger-input" type="file" name="ledger" accept=".csv,text/csv" />
+            <span class="drop-kicker">Internal ledger</span>
+            <span class="drop-title" id="ledger-label">Drop a CSV, or click to browse</span>
+            <span class="drop-hint">Sales or expected payouts. Same ids if you have them.</span>
+          </label>
         </div>
-      </header>
 
-      <main>
-        <section class="intro">
-          <p class="eyebrow">Gateway payouts, checked against your books</p>
-          <h1>Match a settlement file to a ledger, then read every discrepancy.</h1>
-          <p class="lede">
-            Upload two CSVs. The matcher pairs by transaction id, then by amount and date.
-            Short-pays, fee gaps, duplicates, missing rows, and currency splits are labeled
-            and explained. Matching never calls a model.
-          </p>
-        </section>
-
-        <form id="recon-form" class="workspace" novalidate>
-          <div class="drop-grid">
-            <label class="drop" data-input="settlement">
-              <input id="settlement-input" type="file" name="settlement" accept=".csv,text/csv" />
-              <span class="drop-kicker">Settlement / payout report</span>
-              <span class="drop-title" id="settlement-label">Drop a CSV, or click to browse</span>
-              <span class="drop-hint">Gross, fee, and net columns work. Id and date help.</span>
-            </label>
-            <label class="drop" data-input="ledger">
-              <input id="ledger-input" type="file" name="ledger" accept=".csv,text/csv" />
-              <span class="drop-kicker">Internal ledger</span>
-              <span class="drop-title" id="ledger-label">Drop a CSV, or click to browse</span>
-              <span class="drop-hint">Sales or expected payouts. Same ids if you have them.</span>
-            </label>
-          </div>
-
-          <div class="actions">
-            <button type="submit" class="btn primary" id="run-btn">Reconcile files</button>
-            <button type="button" class="btn ghost" id="demo-btn">Try the demo</button>
-            <details class="options">
-              <summary>Matching options</summary>
-              <div class="option-row">
-                <label>
-                  Date tolerance (days)
-                  <input id="date-tol" type="number" min="0" max="30" value="2" />
-                </label>
-                <label>
-                  Amount tolerance
-                  <input id="amount-tol" type="text" value="0.01" inputmode="decimal" />
-                </label>
-              </div>
-            </details>
-          </div>
-          <p class="form-note">
-            Demo data is synthetic. Files stay in this request and are not stored.
-          </p>
-        </form>
-
-        <p id="status" class="status" hidden></p>
-
-        <section id="results" class="results" hidden>
-          <div class="summary" id="summary"></div>
-          <div class="toolbar">
-            <div class="filters" id="filters" role="tablist" aria-label="Discrepancy filters"></div>
-            <button type="button" class="btn ghost small" id="download-btn">Download JSON</button>
-          </div>
-          <div class="table-wrap">
-            <table class="grid" id="disc-table">
-              <thead>
-                <tr>
-                  <th>Label</th>
-                  <th>Settlement</th>
-                  <th>Ledger</th>
-                  <th class="num">Settlement amount</th>
-                  <th class="num">Ledger amount</th>
-                  <th>Explanation</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
-          </div>
-          <p id="empty-filter" class="empty" hidden>No discrepancies in this filter.</p>
-
-          <details class="matched-block">
-            <summary id="matched-summary">Matched pairs</summary>
-            <div class="table-wrap">
-              <table class="grid quiet" id="matched-table">
-                <thead>
-                  <tr>
-                    <th>Method</th>
-                    <th>Settlement</th>
-                    <th>Ledger</th>
-                    <th class="num">Amount</th>
-                    <th>Date</th>
-                  </tr>
-                </thead>
-                <tbody></tbody>
-              </table>
+        <div class="actions">
+          <button type="submit" class="btn primary" id="run-btn">Reconcile files</button>
+          <button type="button" class="btn ghost" id="demo-btn">Run the demo</button>
+          <details class="options">
+            <summary>Matching options</summary>
+            <div class="option-row">
+              <label>
+                Date tolerance (days)
+                <input id="date-tol" type="number" min="0" max="30" value="2" />
+              </label>
+              <label>
+                Amount tolerance
+                <input id="amount-tol" type="text" value="0.01" inputmode="decimal" />
+              </label>
             </div>
           </details>
+        </div>
+        <p class="form-note">
+          Demo data is synthetic. Files stay in this request and are not stored.
+        </p>
+      </form>
+
+      <div class="layout" id="layout">
+        <section id="agent" class="agent" hidden>
+          <div class="agent-card">
+            <div class="agent-head">
+              <span class="live-dot" id="live-dot" aria-hidden="true"></span>
+              <div>
+                <p class="agent-kicker" id="agent-kicker">Agent run</p>
+                <h2 id="agent-title">Working through the files</h2>
+              </div>
+            </div>
+            <ol class="timeline" id="timeline" aria-live="polite">
+              <li data-step="read" data-state="pending">
+                <div class="step-marker" aria-hidden="true"></div>
+                <div class="step-body">
+                  <div class="step-title">Read files</div>
+                  <div class="step-detail" data-detail>Waiting</div>
+                </div>
+              </li>
+              <li data-step="match" data-state="pending">
+                <div class="step-marker" aria-hidden="true"></div>
+                <div class="step-body">
+                  <div class="step-title">Match transactions</div>
+                  <div class="step-detail" data-detail>Waiting</div>
+                </div>
+              </li>
+              <li data-step="analyze" data-state="pending">
+                <div class="step-marker" aria-hidden="true"></div>
+                <div class="step-body">
+                  <div class="step-title">Analyze discrepancies</div>
+                  <div class="step-detail" data-detail>Waiting</div>
+                </div>
+              </li>
+              <li data-step="explain" data-state="pending">
+                <div class="step-marker" aria-hidden="true"></div>
+                <div class="step-body">
+                  <div class="step-title">Explain</div>
+                  <div class="step-detail" data-detail>Waiting</div>
+                  <div class="shimmer" data-shimmer hidden>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                  </div>
+                </div>
+              </li>
+            </ol>
+          </div>
         </section>
-      </main>
+
+        <div class="results-col">
+          <section id="failure" class="failure" hidden>
+            <p class="failure-kicker">Could not finish this run</p>
+            <p class="failure-text" id="failure-text"></p>
+          </section>
+
+          <section id="results" class="results" hidden>
+            <article class="hero-card">
+              <div class="gauge-wrap">
+                <svg class="gauge" viewBox="0 0 120 120" aria-hidden="true">
+                  <circle class="gauge-track" cx="60" cy="60" r="52"></circle>
+                  <circle class="gauge-arc" id="gauge-arc" cx="60" cy="60" r="52"></circle>
+                </svg>
+                <div class="gauge-copy">
+                  <p class="match-rate" id="match-rate">0.0%</p>
+                  <p class="match-label">matched</p>
+                </div>
+              </div>
+              <div class="hero-meta">
+                <p class="hero-caption" id="match-caption"></p>
+                <p class="hero-files" id="hero-files"></p>
+                <p class="hero-note" id="llm-banner" hidden></p>
+              </div>
+            </article>
+
+            <div class="stats" id="stats"></div>
+            <p id="warnings-banner" class="banner" hidden></p>
+
+            <div class="toolbar">
+              <div class="filters" id="filters" role="tablist" aria-label="Discrepancy filters"></div>
+              <button type="button" class="btn ghost small" id="download-btn">Download JSON</button>
+            </div>
+
+            <div id="disc-list" class="disc-list"></div>
+            <p id="empty-filter" class="empty" hidden>No discrepancies in this filter.</p>
+
+            <form id="ask-form" class="ask-card">
+              <label for="ask-input">Ask about this reconciliation</label>
+              <div class="ask-row">
+                <input
+                  id="ask-input"
+                  type="text"
+                  maxlength="500"
+                  autocomplete="off"
+                  placeholder="Why is TXN-1005 short paid?"
+                />
+                <button type="submit" class="btn primary" id="ask-btn">Ask</button>
+              </div>
+              <p class="ask-hint">
+                Answers from this report. Uses the model when a key is set on the server.
+              </p>
+              <p id="ask-answer" class="ask-answer" hidden></p>
+            </form>
+
+            <details class="panel" id="audit" open>
+              <summary id="audit-summary">Audit trail</summary>
+              <ol class="audit-list" id="audit-list"></ol>
+            </details>
+
+            <details class="panel" id="matched-block">
+              <summary id="matched-summary">Matched pairs</summary>
+              <div class="table-wrap">
+                <table class="grid" id="matched-table">
+                  <thead>
+                    <tr>
+                      <th>Method</th>
+                      <th>Settlement</th>
+                      <th>Ledger</th>
+                      <th class="num">Amount</th>
+                      <th>Date</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </details>
+          </section>
+        </div>
+      </div>
 
       <footer class="foot">
         <p>
-          Deterministic matcher in <code>app/matcher.py</code>. Optional explanations through LiteLLM
-          when an API key is set. No key: rule-based sentences, same labels.
+          Deterministic matcher in <code>app/matcher.py</code>. Optional explanations through
+          LiteLLM when an API key is set. No key: rule-based sentences, same labels.
         </p>
       </footer>
     </div>

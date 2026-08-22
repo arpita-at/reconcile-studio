@@ -17,7 +17,7 @@ pip install -r requirements-dev.txt
 uvicorn app.main:app --reload --port 8000
 ```
 
-Open http://127.0.0.1:8000. Click **Try the demo** or upload your own CSVs.
+Open http://127.0.0.1:8000. Click **Run the demo** or upload your own CSVs.
 
 Docker:
 
@@ -30,7 +30,7 @@ Then open http://127.0.0.1:8000.
 
 ## Live demo
 
-After this app is published on Railway, put the public URL here so anyone can try the demo without installing anything. Until then, run it locally with the commands above. The in-app **Try the demo** button uses the bundled sample files.
+After this app is published on Railway, put the public URL here so anyone can try the demo without installing anything. Until then, run it locally with the commands above. The in-app **Run the demo** button uses the bundled sample files.
 
 ## What you get back
 

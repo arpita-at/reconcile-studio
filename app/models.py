@@ -57,6 +57,14 @@ class SummaryOut(BaseModel):
     discrepancies: int
     settlement_rows: int
     ledger_rows: int
+    match_rate: str = "0.0"
+    net_difference: str = "0.00"
+
+
+class AuditEventOut(BaseModel):
+    timestamp: str
+    stage: str
+    action: str
 
 
 class ReconcileReport(BaseModel):
@@ -68,5 +76,18 @@ class ReconcileReport(BaseModel):
     column_maps: dict[str, dict[str, str]]
     parse_warnings: list[str] = Field(default_factory=list)
     settings: dict[str, Any]
+    llm_used: bool
+    llm_model: Optional[str] = None
+    audit_trail: list[AuditEventOut] = Field(default_factory=list)
+
+
+class AskIn(BaseModel):
+    question: str = Field(min_length=1, max_length=500)
+    summary: dict[str, Any] = Field(default_factory=dict)
+    discrepancies: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class AskOut(BaseModel):
+    answer: str
     llm_used: bool
     llm_model: Optional[str] = None

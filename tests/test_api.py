@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from io import BytesIO
 from types import SimpleNamespace
 
@@ -213,3 +214,126 @@ def test_static_css_js() -> None:
     assert css.status_code == 200
     assert js.status_code == 200
     assert "Reconcile files" in client.get("/").text
+
+
+def _parse_sse(text: str) -> list[tuple[str, dict]]:
+    events: list[tuple[str, dict]] = []
+    for block in text.split("\n\n"):
+        if not block.strip():
+            continue
+        event = "message"
+        data = None
+        for line in block.splitlines():
+            if line.startswith("event:"):
+                event = line.split(":", 1)[1].strip()
+            elif line.startswith("data:"):
+                data = json.loads(line.split(":", 1)[1].strip())
+        if data is not None:
+            events.append((event, data))
+    return events
+
+
+def test_demo_includes_audit_trail_and_match_rate() -> None:
+    payload = client.get("/demo").json()
+    assert payload["summary"]["match_rate"] == "38.5"
+    assert payload["summary"]["net_difference"]
+    assert len(payload["audit_trail"]) >= 6
+    stages = {item["stage"] for item in payload["audit_trail"]}
+    assert {"read", "match", "analyze", "explain", "report"} <= stages
+    for item in payload["audit_trail"]:
+        assert item["timestamp"]
+        assert item["action"]
+
+
+def test_demo_stream_emits_stages_and_report() -> None:
+    response = client.get("/demo/stream")
+    assert response.status_code == 200
+    assert "text/event-stream" in response.headers["content-type"]
+    events = _parse_sse(response.text)
+    names = [name for name, _ in events]
+    assert "stage" in names
+    assert "report" in names
+    assert "error" not in names
+    stage_ids = [data["id"] for name, data in events if name == "stage"]
+    assert stage_ids[0] == "read"
+    assert "match" in stage_ids
+    assert "analyze" in stage_ids
+    assert "explain" in stage_ids
+    report = next(data for name, data in events if name == "report")
+    assert report["summary"]["matched"] == 5
+    assert report["summary"]["discrepancies"] == 8
+    assert report["audit_trail"]
+
+
+def test_reconcile_stream_matches_demo(sample_settlement: str, sample_ledger: str) -> None:
+    response = client.post(
+        "/reconcile/stream",
+        files={
+            "settlement": _csv("settlement.csv", sample_settlement),
+            "ledger": _csv("ledger.csv", sample_ledger),
+        },
+    )
+    assert response.status_code == 200
+    events = _parse_sse(response.text)
+    report = next(data for name, data in events if name == "report")
+    demo = client.get("/demo").json()
+    assert report["summary"] == demo["summary"]
+
+
+def test_reconcile_stream_empty_file_is_calm_error() -> None:
+    response = client.post(
+        "/reconcile/stream",
+        files={
+            "settlement": _csv("settlement.csv", ""),
+            "ledger": _csv("ledger.csv", "id,amount\nA,1\n"),
+        },
+    )
+    assert response.status_code == 200
+    events = _parse_sse(response.text)
+    assert any(name == "error" for name, _ in events)
+    assert not any(name == "report" for name, _ in events)
+    error = next(data for name, data in events if name == "error")
+    assert "empty" in error["detail"].lower()
+    assert "traceback" not in error["detail"].lower()
+
+
+def test_reconcile_stream_missing_amount_column() -> None:
+    response = client.post(
+        "/reconcile/stream",
+        files={
+            "settlement": _csv("settlement.csv", "id,date\nA,2026-03-01\n"),
+            "ledger": _csv("ledger.csv", "id,amount\nA,10\n"),
+        },
+    )
+    assert response.status_code == 200
+    events = _parse_sse(response.text)
+    error = next(data for name, data in events if name == "error")
+    assert "amount" in error["detail"].lower()
+
+
+def test_ask_without_llm_uses_report() -> None:
+    demo = client.get("/demo").json()
+    response = client.post(
+        "/ask",
+        json={
+            "question": "Why is TXN-1005 short paid?",
+            "summary": demo["summary"],
+            "discrepancies": demo["discrepancies"],
+        },
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["llm_used"] is False
+    assert "TXN-1005" in payload["answer"] or "116.52" in payload["answer"] or "short" in payload["answer"].lower()
+
+
+def test_ask_rejects_empty_question() -> None:
+    response = client.post("/ask", json={"question": "   ", "summary": {}, "discrepancies": []})
+    assert response.status_code == 400
+
+
+def test_index_has_agent_timeline() -> None:
+    text = client.get("/").text
+    assert 'id="timeline"' in text
+    assert 'id="audit"' in text
+    assert "Run the demo" in text
