@@ -8,23 +8,38 @@
       name="description"
       content="Watch an agent match a gateway settlement file to a ledger and hold every discrepancy for review."
     />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232B6CF6'/%3E%3Cpath d='M9 16.5h14M9 21h9' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='20.5' cy='11' r='3.2' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E" />
+    <meta name="color-scheme" content="dark" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235E6AD2'/%3E%3Cpath d='M9 16.5h14M9 21h9' stroke='%23fff' stroke-width='2.2' stroke-linecap='round'/%3E%3Ccircle cx='20.5' cy='11' r='3.1' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E"
+    />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:ital,opsz,wght@0,14..32,400;0,14..32,500;0,14..32,600;1,14..32,400&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/static/styles.css" />
   </head>
   <body>
+    <div class="atmosphere" aria-hidden="true">
+      <div class="glow"></div>
+      <div class="noise"></div>
+    </div>
+
     <header class="topbar">
       <a class="brand" href="/">
         <span class="mark" aria-hidden="true">
-          <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
-            <rect width="32" height="32" rx="8" fill="#2B6CF6" />
-            <path d="M9 16.5h14M9 21h9" stroke="#fff" stroke-width="2.4" stroke-linecap="round" />
-            <circle cx="20.5" cy="11" r="3.2" stroke="#fff" stroke-width="2" />
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+            <rect width="22" height="22" rx="6" fill="url(#mark-grad)" />
+            <defs>
+              <linearGradient id="mark-grad" x1="2" y1="0" x2="20" y2="22">
+                <stop stop-color="#8A8FFF" />
+                <stop offset="1" stop-color="#5E6AD2" />
+              </linearGradient>
+            </defs>
+            <path d="M6 11.2h10M6 14.6h6.5" stroke="#fff" stroke-width="1.55" stroke-linecap="round" />
+            <circle cx="14.6" cy="7.3" r="2.05" stroke="#fff" stroke-width="1.45" />
           </svg>
         </span>
         <span>
@@ -37,8 +52,9 @@
       </div>
     </header>
 
-    <div class="page">
+    <main class="page">
       <section class="intro" id="intro">
+        <p class="eyebrow">Agent workspace</p>
         <h1>Watch the agent reconcile two files</h1>
         <p class="lede">
           Upload a gateway settlement CSV and an internal ledger. The agent reads both
@@ -51,12 +67,23 @@
         <div class="drop-grid">
           <label class="drop" data-input="settlement">
             <input id="settlement-input" type="file" name="settlement" accept=".csv,text/csv" />
+            <span class="drop-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M8 2.5v7.2M5.2 5.2 8 2.5l2.8 2.7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M3 12.2h10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+              </svg>
+            </span>
             <span class="drop-kicker">Settlement / payout report</span>
             <span class="drop-title" id="settlement-label">Drop a CSV, or click to browse</span>
             <span class="drop-hint">Gross, fee, and net columns work. Id and date help.</span>
           </label>
           <label class="drop" data-input="ledger">
             <input id="ledger-input" type="file" name="ledger" accept=".csv,text/csv" />
+            <span class="drop-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M3.5 4.2h9M3.5 8h9M3.5 11.8h6.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+              </svg>
+            </span>
             <span class="drop-kicker">Internal ledger</span>
             <span class="drop-title" id="ledger-label">Drop a CSV, or click to browse</span>
             <span class="drop-hint">Sales or expected payouts. Same ids if you have them.</span>
@@ -143,6 +170,19 @@
             <article class="hero-card">
               <div class="gauge-wrap">
                 <svg class="gauge" viewBox="0 0 120 120" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="arc-grad" x1="16" y1="8" x2="104" y2="112" gradientUnits="userSpaceOnUse">
+                      <stop stop-color="#8A8FFF" />
+                      <stop offset="1" stop-color="#5E6AD2" />
+                    </linearGradient>
+                    <filter id="arc-glow" x="-40%" y="-40%" width="180%" height="180%">
+                      <feGaussianBlur stdDeviation="2.2" result="blur" />
+                      <feMerge>
+                        <feMergeNode in="blur" />
+                        <feMergeNode in="SourceGraphic" />
+                      </feMerge>
+                    </filter>
+                  </defs>
                   <circle class="gauge-track" cx="60" cy="60" r="52"></circle>
                   <circle class="gauge-arc" id="gauge-arc" cx="60" cy="60" r="52"></circle>
                 </svg>
@@ -177,6 +217,7 @@
                   type="text"
                   maxlength="500"
                   autocomplete="off"
+                  spellcheck="false"
                   placeholder="Why is TXN-1005 short paid?"
                 />
                 <button type="submit" class="btn primary" id="ask-btn">Ask</button>
@@ -219,7 +260,7 @@
           LiteLLM when an API key is set. No key: rule-based sentences, same labels.
         </p>
       </footer>
-    </div>
+    </main>
     <script src="/static/app.js"></script>
   </body>
 </html>

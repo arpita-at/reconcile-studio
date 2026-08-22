@@ -35,6 +35,7 @@ const askForm = document.getElementById("ask-form");
 const askInput = document.getElementById("ask-input");
 const askBtn = document.getElementById("ask-btn");
 const askAnswer = document.getElementById("ask-answer");
+const timelineEl = document.getElementById("timeline");
 
 const REDUCE = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const MIN_STAGE_MS = REDUCE ? 0 : 520;
@@ -44,6 +45,7 @@ let lastReport = null;
 let activeFilter = "all";
 let fileNames = { settlement: "", ledger: "" };
 let runStartedAt = 0;
+let metricToken = 0;
 
 const LABEL_COPY = {
   short_paid: "Short paid",
@@ -156,6 +158,29 @@ function setBusy(busy) {
   demoBtn.disabled = busy;
 }
 
+function syncTimelineProgress() {
+  if (!timelineEl) return;
+  const items = [...timelineEl.querySelectorAll("[data-step]")];
+  const first = items[0]?.querySelector(".step-marker");
+  let target = null;
+  items.forEach((el) => {
+    if (el.dataset.state === "done" || el.dataset.state === "running" || el.dataset.state === "error") {
+      target = el.querySelector(".step-marker");
+    }
+  });
+  if (!first || !target) {
+    timelineEl.style.setProperty("--progress-h", "0px");
+    return;
+  }
+  const listRect = timelineEl.getBoundingClientRect();
+  const a = first.getBoundingClientRect();
+  const b = target.getBoundingClientRect();
+  const top = a.top + a.height / 2 - listRect.top;
+  const height = b.top + b.height / 2 - listRect.top - top;
+  timelineEl.style.setProperty("--progress-t", `${top}px`);
+  timelineEl.style.setProperty("--progress-h", `${Math.max(0, height)}px`);
+}
+
 function resetTimeline() {
   document.querySelectorAll("#timeline [data-step]").forEach((el) => {
     el.dataset.state = "pending";
@@ -163,6 +188,9 @@ function resetTimeline() {
     const detail = el.querySelector("[data-detail]");
     if (detail) detail.textContent = "Waiting";
   });
+  if (timelineEl) {
+    timelineEl.style.setProperty("--progress-h", "0px");
+  }
 }
 
 function updateStep(id, status, detailText) {
@@ -172,6 +200,7 @@ function updateStep(id, status, detailText) {
   el.classList.toggle("is-thinking", id === "explain" && status === "running");
   const detail = el.querySelector("[data-detail]");
   if (detail && detailText) detail.textContent = detailText;
+  syncTimelineProgress();
 }
 
 async function tickMatched(data) {
@@ -252,6 +281,7 @@ class StagePlayer {
     this.chain = this.chain.then(() => {
       const running = document.querySelector('#timeline [data-state="running"]');
       if (running) running.dataset.state = "error";
+      syncTimelineProgress();
     });
     return this.chain;
   }
@@ -264,6 +294,7 @@ class StagePlayer {
 function showAgent() {
   agentEl.hidden = false;
   results.hidden = true;
+  results.classList.remove("is-in");
   failureEl.hidden = true;
   layout.classList.remove("split");
   document.body.classList.add("is-working");
@@ -271,6 +302,7 @@ function showAgent() {
   agentKicker.textContent = "Live";
   agentTitle.textContent = "Working through the files";
   resetTimeline();
+  requestAnimationFrame(syncTimelineProgress);
 }
 
 function markAgentDone(ok) {
@@ -282,10 +314,12 @@ function markAgentDone(ok) {
       ? `Finished in ${elapsed}s`
       : "Run complete"
     : "Could not finish this run";
+  syncTimelineProgress();
 }
 
 function showFailure(message) {
   results.hidden = true;
+  results.classList.remove("is-in");
   failureEl.hidden = false;
   failureText.textContent = message;
   layout.classList.remove("split");
@@ -298,10 +332,34 @@ function matchRate(summary) {
   return Math.round((summary.matched / total) * 1000) / 10;
 }
 
-function setGauge(percent) {
+function setGauge(percent, animate) {
   const p = Math.max(0, Math.min(100, percent)) / 100;
   gaugeArc.style.strokeDasharray = String(GAUGE_C);
+  if (!animate) {
+    gaugeArc.style.transition = "none";
+  } else {
+    gaugeArc.style.transition = REDUCE ? "none" : "stroke-dashoffset 900ms cubic-bezier(0.22, 1, 0.36, 1)";
+  }
   gaugeArc.style.strokeDashoffset = String(GAUGE_C * (1 - p));
+}
+
+function animateNumber(el, to, { decimals = 1, suffix = "%", duration = 900 } = {}) {
+  const token = ++metricToken;
+  const endText = `${to.toFixed(decimals)}${suffix}`;
+  if (REDUCE) {
+    el.textContent = endText;
+    return;
+  }
+  const start = performance.now();
+  function frame(now) {
+    if (token !== metricToken) return;
+    const t = Math.min(1, (now - start) / duration);
+    const eased = 1 - (1 - t) ** 3;
+    el.textContent = `${(eased * to).toFixed(decimals)}${suffix}`;
+    if (t < 1) requestAnimationFrame(frame);
+    else el.textContent = endText;
+  }
+  requestAnimationFrame(frame);
 }
 
 function renderStats(report) {
@@ -354,6 +412,12 @@ function renderFilters(report) {
 }
 
 function renderDiscrepancies(report) {
+  if (!report.discrepancies.length && activeFilter === "all") {
+    discList.innerHTML =
+      '<p class="empty">All rows matched within tolerance. Nothing held for review.</p>';
+    emptyFilter.hidden = true;
+    return;
+  }
   const rows = report.discrepancies.filter(
     (item) => activeFilter === "all" || item.label === activeFilter
   );
@@ -440,10 +504,11 @@ function showReport(report) {
   lastReport = report;
   failureEl.hidden = true;
   results.hidden = false;
+  results.classList.remove("is-in");
   layout.classList.add("split");
   const rate = matchRate(report.summary);
-  matchRateEl.textContent = `${Number.isFinite(rate) ? rate.toFixed(1) : "0.0"}%`;
-  setGauge(rate);
+  setGauge(0, false);
+  matchRateEl.textContent = "0.0%";
   const total = (report.summary.matched || 0) + (report.summary.discrepancies || 0);
   matchCaption.textContent = `${report.summary.matched} of ${total} items matched cleanly`;
   const sName = fileNames.settlement || "settlement.csv";
@@ -470,6 +535,14 @@ function showReport(report) {
   askAnswer.hidden = true;
   askAnswer.textContent = "";
   askInput.value = "";
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      results.classList.add("is-in");
+      setGauge(rate, true);
+      animateNumber(matchRateEl, Number.isFinite(rate) ? rate : 0);
+      syncTimelineProgress();
+    });
+  });
 }
 
 function parseSseBlock(raw) {
@@ -720,5 +793,10 @@ async function loadHealth() {
   }
 }
 
-setGauge(0);
+window.addEventListener("resize", syncTimelineProgress);
+if (typeof ResizeObserver !== "undefined" && timelineEl) {
+  new ResizeObserver(() => syncTimelineProgress()).observe(timelineEl);
+}
+
+setGauge(0, false);
 loadHealth();
