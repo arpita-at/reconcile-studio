@@ -1,0 +1,13 @@
+transaction_id,date,gross,fee,net,currency,description
+TXN-1001,2026-03-01,100.00,2.90,97.10,USD,Card sale downtown
+TXN-1002,2026-03-01,50.00,1.45,48.55,USD,Card sale downtown
+TXN-1003,2026-03-02,200.00,5.80,194.20,USD,Card sale midtown
+TXN-1004,2026-03-02,75.00,2.18,72.82,USD,Card sale midtown
+TXN-1005,2026-03-03,120.00,3.48,116.52,USD,Card sale west
+TXN-1006,2026-03-03,80.00,2.32,77.68,EUR,Cross-border card sale
+TXN-1007,2026-03-04,45.00,1.31,43.69,USD,Card sale east
+TXN-1007,2026-03-04,45.00,1.31,43.69,USD,Card sale east
+TXN-1008,2026-03-04,30.00,0.87,29.13,USD,Card sale east
+TXN-1010,2026-03-01,40.00,1.16,38.84,USD,Card sale north
+TXN-1011,2026-03-06,55.00,1.60,53.40,USD,Card sale north
+TXN-2001,2026-03-05,99.00,2.87,96.13,USD,Payout with no ledger row
